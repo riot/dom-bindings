@@ -1,4 +1,5 @@
 import { bindingTypes, expressionTypes, template } from '../../src/index.js'
+import { STATE_KEY } from '@riotjs/util/constants'
 import { expect } from 'chai'
 import sinon from 'sinon'
 
@@ -287,6 +288,54 @@ describe('tag bindings', () => {
     expect(spyUnmountV1).to.have.been.calledOnce
     // the root node was not removed from the DOM
     expect(target.querySelector('b')).to.be.ok
+
+    el.unmount()
+  })
+
+  it('tags will preserve their state when their component factory gets replaced (hot reload)', () => {
+    const target = document.createElement('div')
+    const components = {
+      'my-tag': function () {
+        return {
+          state: { count: 1 },
+          mount() {},
+          update() {},
+          unmount() {},
+        }
+      },
+    }
+
+    const el = template('<section><b expr0></b></section>', [
+      {
+        selector: '[expr0]',
+        type: bindingTypes.TAG,
+        evaluate: () => 'my-tag',
+        getComponent(name) {
+          return components[name]
+        },
+      },
+    ]).mount(target, {})
+
+    // simulate a state change of the mounted tag
+    el.bindings[0].tag[STATE_KEY].count = 3
+
+    const mountedStates = []
+    // replace the component factory like the @riotjs/hot-reload package does
+    components['my-tag'] = function () {
+      return {
+        state: {},
+        mount(el, scope, state) {
+          mountedStates.push(state)
+        },
+        update() {},
+        unmount() {},
+      }
+    }
+
+    el.update({})
+
+    // the state of the old tag was passed to the new one
+    expect(mountedStates).to.be.deep.equal([{ count: 3 }])
 
     el.unmount()
   })

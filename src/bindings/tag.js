@@ -1,4 +1,5 @@
 import { ATTRIBUTE } from '@riotjs/util/expression-types'
+import { STATE_KEY } from '@riotjs/util/constants'
 import template from '../template.js'
 
 /**
@@ -69,10 +70,10 @@ export const TagBinding = {
     const name = this.evaluate(scope)
     // resolve the latest component factory available for this tag name
     const componentFactory = name ? this.getComponent(name) : undefined
-    const mountComponent = () => {
+    const mountComponent = (componentState) => {
       this.componentFactory = componentFactory
       this.tag = getTag(componentFactory, this.slots, this.attributes)
-      this.tag.mount(this.node, scope)
+      this.tag.mount(this.node, scope, componentState)
     }
 
     // simple update
@@ -81,11 +82,17 @@ export const TagBinding = {
       // (e.g. by the @riotjs/hot-reload package): in that case the tag must
       // be re-rendered using the latest component factory available
       if (componentFactory && componentFactory !== this.componentFactory) {
+        // keep the state of the current component instance to preserve it
+        // after the implementation swap
+        // https://github.com/riot/riot/issues/3078
+        const previousTag = this.tag
+        const previousState = previousTag && previousTag[STATE_KEY]
+
         // unmount the old tag keeping its root node in the DOM
         this.unmount(scope, parentScope, true)
 
         // remount the component using the new component factory
-        mountComponent()
+        mountComponent(previousState)
       } else {
         this.tag.update(scope)
       }
